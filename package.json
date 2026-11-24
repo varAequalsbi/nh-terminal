@@ -24,6 +24,7 @@
     "ai:decide": "node --env-file-if-exists=.env.ai.local scripts/ai-signals.js decide",
     "ai:watch": "node --env-file-if-exists=.env.ai.local scripts/ai-signals.js watch",
     "ai:status": "node scripts/ai-signals.js status",
+    "signals:simulate": "node --env-file-if-exists=.env.database.local --env-file-if-exists=.env.local scripts/simulate-signal-quote.js",
     "db:reset:test": "node --env-file-if-exists=.env.test.local scripts/reset-test-database.js",
     "db:migrate:test": "node --env-file-if-exists=.env.test.local scripts/database.js migrate",
     "db:seed:test": "node --env-file-if-exists=.env.test.local scripts/seed-local-database.js",

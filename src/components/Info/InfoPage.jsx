@@ -20,6 +20,7 @@ const pages = {
       ],
       ['Still need help?', 'Visit Contact Support to speak with the NH team.'],
     ],
+    action: ['Contact Support', '/contact'],
   },
   faq: {
     eyebrow: 'SUPPORT',
@@ -29,7 +30,7 @@ const pages = {
     sections: [
       [
         'Where can I find trading signals?',
-        'Open Signals from the header or footer to review the latest active setups.',
+        'Open Signal in the main navigation to review the latest active setups.',
       ],
       [
         'Where is the economic calendar?',
@@ -41,7 +42,7 @@ const pages = {
       ],
       [
         'How do I unlock education videos?',
-        'Education access depends on your membership tier and is shown on your Profile page.',
+        'All members can access education from the Profile page.',
       ],
     ],
   },

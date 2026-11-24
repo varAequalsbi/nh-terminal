@@ -105,105 +105,43 @@
 }
 
 .site-footer {
-  max-width: 1240px;
-  margin: 50px auto 28px;
-  padding: 0 22px;
-  color: #eee;
-}
-
-.footer-main {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 32px;
-  align-items: start;
-  width: 100%;
-}
-
-.footer-brand {
-  grid-column: span 5;
   display: flex;
-  align-items: center;
-  gap: 28px;
-}
-
-.footer-brand .nh-logo {
-  width: 78px;
-  height: 88px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.footer-brand p {
-  font-size: 15px;
-  line-height: 1.35;
-  color: #eee;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.footer-links {
-  grid-column: span 2;
-}
-
-.footer-links:nth-of-type(2) {
-  grid-column: span 2;
-}
-
-.footer-links:nth-of-type(3) {
-  grid-column: span 3;
-}
-
-.footer-links summary {
-  display: block;
-  list-style: none;
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 13px;
-  cursor: default;
-}
-
-.footer-links summary::-webkit-details-marker,
-.footer-links summary svg {
-  display: none;
-}
-
-.footer-link-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-details.footer-links:not([open]) > .footer-link-list {
-  display: flex;
-}
-
-.footer-links a,
-.footer-bottom a {
-  font-size: 14px;
-  color: #e5e5e5;
-}
-
-.footer-bottom {
-  height: 53px;
-  border: 1px solid #202b38;
-  background: linear-gradient(110deg, #0c141f, #101824);
-  border-radius: 28px;
-  margin-top: 42px;
-  padding: 0 16px;
-  display: flex;
+  width: calc(100% - 44px);
+  max-width: 1196px;
+  margin: 24px auto 16px;
+  padding: 8px 0;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  border-top: 1px solid #26323f;
+  color: #a9b6c4;
   font-size: 13px;
 }
 
-.footer-bottom div {
+.site-footer nav {
   display: flex;
-  gap: 26px;
+  flex-wrap: wrap;
+  gap: 0 clamp(10px, 2vw, 20px);
+}
+
+.site-footer a {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: #f0d18a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 900px) {
-  .header-inner,
-  .site-footer {
+  .header-inner {
     margin-inline: 20px;
   }
 
@@ -231,22 +169,6 @@ details.footer-links:not([open]) > .footer-link-list {
   .header-tools .menu {
     display: flex;
   }
-
-  .footer-main {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    gap: 32px 24px;
-  }
-
-  .footer-brand {
-    grid-column: span 12;
-  }
-
-  .footer-links,
-  .footer-links:nth-of-type(2),
-  .footer-links:nth-of-type(3) {
-    grid-column: span 4;
-  }
 }
 
 @media (max-width: 600px) {
@@ -257,40 +179,6 @@ details.footer-links:not([open]) > .footer-link-list {
   .header-tools .settings {
     font-size: 0;
     padding: 11px;
-  }
-
-  .footer-main {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    gap: 28px 18px;
-  }
-
-  .footer-brand {
-    grid-column: span 12;
-  }
-
-  .footer-links,
-  .footer-links:nth-of-type(2) {
-    grid-column: span 6;
-  }
-
-  .footer-links:nth-of-type(3) {
-    grid-column: span 12;
-  }
-
-  .footer-bottom {
-    height: auto;
-    padding: 15px;
-    gap: 12px;
-    flex-direction: column;
-  }
-
-  .footer-bottom div {
-    gap: 14px;
-  }
-
-  .site-footer {
-    margin-top: 40px;
   }
 
   .nh-logo {
@@ -309,13 +197,6 @@ details.footer-links:not([open]) > .footer-link-list {
   height: 58px;
   display: block;
   object-fit: contain;
-}
-
-.footer-brand .nh-logo {
-  width: 78px;
-  height: 88px;
-  object-fit: contain;
-  transform: none;
 }
 
 /* Persistent app-style navigation on phones and small tablets. */
@@ -376,7 +257,13 @@ details.footer-links:not([open]) > .footer-link-list {
   }
 
   .site-footer {
-    margin-bottom: 108px !important;
+    width: calc(100% - 24px);
+    margin-top: 16px;
+    margin-bottom: max(88px, calc(78px + env(safe-area-inset-bottom)));
+    padding-top: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 12px;
   }
 }
 

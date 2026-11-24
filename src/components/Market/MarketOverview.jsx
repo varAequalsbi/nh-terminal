@@ -345,40 +345,50 @@ function CalendarView() {
   return (
     <section className="calendar-view">
       <div className="calendar-filters market-panel">
-        <div>
-          {['Today', 'Tomorrow', 'This Week'].map((x) => (
-            <button className={period === x ? 'active' : ''} onClick={() => setPeriod(x)} key={x}>
-              {x}
-            </button>
-          ))}
-          <span />
-          {['All', 'High', 'Medium', 'Low'].map((x) => (
-            <button
-              className={`${impact === x ? 'active ' : ''}compact`}
-              onClick={() => setImpact(x)}
-              key={x}
-            >
-              {x}
-            </button>
-          ))}
+        <div className="calendar-filter-top">
+          <div className="calendar-periods" role="group" aria-label="Calendar period">
+            {['Today', 'Tomorrow', 'This Week'].map((x) => (
+              <button
+                type="button"
+                className={period === x ? 'active' : ''}
+                aria-pressed={period === x}
+                onClick={() => setPeriod(x)}
+                key={x}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          <div className="calendar-impact-presets" role="group" aria-label="Impact shortcuts">
+            {['All', 'High', 'Medium', 'Low'].map((x) => (
+              <button
+                type="button"
+                className={impact === x ? 'active' : ''}
+                aria-pressed={impact === x}
+                onClick={() => setImpact(x)}
+                key={x}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
         </div>
-        <hr />
-        <div>
-          <label>
-            <Search />
+        <div className="calendar-filter-controls">
+          <label className="calendar-search">
+            <Search aria-hidden="true" />
             <input
-              placeholder="Search Event..."
+              aria-label="Search calendar events"
+              placeholder="Search events…"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
           </label>
-          <span />
           <select
             aria-label="Filter by country"
             value={country}
             onChange={(e) => setCountry(e.target.value)}
           >
-            <option>All</option>
+            <option value="All">All countries</option>
             {(query.data?.countries || []).map((item) => (
               <option key={item}>{item}</option>
             ))}
@@ -388,7 +398,8 @@ function CalendarView() {
             value={impact}
             onChange={(e) => setImpact(e.target.value)}
           >
-            {['All', 'High', 'Medium', 'Low'].map((item) => (
+            <option value="All">All impacts</option>
+            {['High', 'Medium', 'Low'].map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
@@ -457,20 +468,8 @@ export default function MarketOverview() {
   const tabParam = searchParams.get('tab');
   const resolvedTab = tabParam === 'kalender' ? 'calendar' : tabParam;
 
-  const [active, setActive] = useState(() =>
-    resolvedTab && validTabs.includes(resolvedTab) ? resolvedTab : 'chart'
-  );
-
-  useEffect(() => {
-    if (resolvedTab && validTabs.includes(resolvedTab)) {
-      setActive(resolvedTab);
-    }
-  }, [resolvedTab]);
-
-  const handleTabChange = (tabId) => {
-    setActive(tabId);
-    setSearchParams({ tab: tabId });
-  };
+  const active = validTabs.includes(resolvedTab) ? resolvedTab : 'chart';
+  const handleTabChange = (tab) => setSearchParams({ tab });
 
   return (
     <div className="market-page">

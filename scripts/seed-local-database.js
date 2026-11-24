@@ -32,7 +32,8 @@ try {
     await tx`
       insert into users (id, email, username, status, email_verified_at, created_at)
       values (${userId}, ${process.env.DEMO_ACCOUNT_EMAIL || data.profile.email}, ${data.profile.username}, 'active', now(), ${data.profile.joinedAt})
-      on conflict (id) do update set email = excluded.email, username = excluded.username, status = 'active'
+      on conflict (id) do update set email = excluded.email, username = excluded.username, status = 'active',
+        email_verified_at = coalesce(users.email_verified_at, excluded.email_verified_at)
     `;
     await tx`
       insert into user_credentials (user_id, password_hash)

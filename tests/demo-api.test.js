@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { spawn } from 'node:child_process';
 import { closeDatabase, database } from '../server/database/client.js';
+import { PostgresRepository } from '../server/database/postgres-repository.js';
 
 const port = 3187;
 const baseUrl = `http://127.0.0.1:${port}`;
@@ -150,6 +151,29 @@ describe('demo account API', () => {
     });
     expect(forbiddenSignal.response.status).toBe(403);
     expect(forbiddenSignal.data.code).toBe('FORBIDDEN');
+
+    // A legacy account can be active in the database without having verified its email.
+    const sql = database();
+    await sql`update users set email_verified_at = null where id = ${registered.data.user.id}`;
+    const staleSession = await request('/courses');
+    expect(staleSession.response.status).toBe(401);
+    const staleRefresh = await request('/auth/refresh', { method: 'POST', body: '{}' });
+    expect(staleRefresh.response.status).toBe(401);
+    const legacyLogin = await request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password: 'MemberPass456!' }),
+    });
+    expect(legacyLogin.response.status).toBe(401);
+    const resent = await request('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    expect(resent.data.developmentVerificationToken).toBeTruthy();
+    const legacyVerified = await request('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: resent.data.developmentVerificationToken }),
+    });
+    expect(legacyVerified.response.status).toBe(200);
   });
 
   test('accepts the documented demo administrator account', async () => {
@@ -301,7 +325,7 @@ describe('demo account API', () => {
         name: profile.name,
         username: profile.username,
         email: profile.email,
-        role: 'super-admin',
+        role: 'owner',
       }),
     });
     expect(updated.response.status).toBe(400);
@@ -490,6 +514,95 @@ describe('expert signal lifecycle API', () => {
 });
 
 describe('market calendar API', () => {
+  test('processes pending entries, partial targets, stops and expiry from ordered quotes', async () => {
+    const sql = database();
+    const repository = new PostgresRepository(sql);
+    const expiry = new Date(Date.now() + 60_000).toISOString();
+    const publish = async (overrides) =>
+      request('/signals', {
+        method: 'POST',
+        body: JSON.stringify({
+          symbol: 'EURUSD',
+          direction: 'BUY',
+          session: 'London',
+          entry: 1.1,
+          stopLoss: 1.09,
+          targets: [1.11, 1.12],
+          analysis: 'Lifecycle test',
+          entryType: 'limit',
+          expiresAt: expiry,
+          ...overrides,
+        }),
+      });
+    const buy = await publish({});
+    const sell = await publish({
+      direction: 'SELL',
+      entryType: 'stop',
+      stopLoss: 1.11,
+      targets: [1.09],
+    });
+    const pendingExpiry = await publish({ entryType: 'stop' });
+    const invalidExpiry = await publish({ expiresAt: new Date(Date.now() - 60_000).toISOString() });
+    expect(invalidExpiry.response.status).toBe(400);
+    for (const item of [buy, sell, pendingExpiry]) {
+      expect(item.response.status).toBe(201);
+      expect(item.data).toMatchObject({
+        status: 'published',
+        activatedAt: null,
+        expiresAt: expiry,
+      });
+    }
+    const locked = await request(`/signals/${buy.data.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ entryType: 'market', expiresAt: expiry }),
+    });
+    expect(locked.data.code).toBe('SIGNAL_LEVELS_LOCKED');
+
+    const base = Date.now() - 1_000;
+    const prepare = (id) =>
+      sql`update signals set published_at = ${new Date(base)} where id = ${id}`;
+    await prepare(buy.data.id);
+    await prepare(sell.data.id);
+    const quote = (id, bid, ask, ms) =>
+      repository.processSignalQuote(
+        { symbol: 'EURUSD', bid, ask, observedAt: new Date(base + ms) },
+        { sampleSignalId: id }
+      );
+    // The bid alone does not trigger a buy entry, and older quotes cannot rewind state.
+    expect(await quote(buy.data.id, 1.0999, 1.1001, 10)).toEqual([]);
+    expect(await quote(buy.data.id, 1.0998, 1.1, 5)).toEqual([]);
+    expect((await quote(buy.data.id, 1.0998, 1.1, 20))[0].status).toBe('running');
+    expect((await quote(buy.data.id, 1.11, 1.1102, 30))[0]).toMatchObject({
+      status: 'running',
+      pips: 50,
+    });
+    expect(await quote(buy.data.id, 1.11, 1.1102, 30)).toEqual([]);
+    expect((await quote(buy.data.id, 1.09, 1.0902, 40))[0]).toMatchObject({
+      status: 'stopped',
+      result: 'breakeven',
+      pips: 0,
+    });
+    expect(await repository.signal(buy.data.id)).toMatchObject({
+      demo: true,
+      simulated: true,
+      hitTargets: [1],
+    });
+
+    expect((await quote(sell.data.id, 1.1, 1.1002, 20))[0].status).toBe('running');
+    expect((await quote(sell.data.id, 1.0898, 1.09, 30))[0]).toMatchObject({
+      status: 'completed',
+      result: 'win',
+      pips: 100,
+    });
+    await sql`update signals set expires_at = now() - interval '1 second' where id = ${pendingExpiry.data.id}`;
+    await repository.expireSignals();
+    expect(await repository.signal(pendingExpiry.data.id)).toMatchObject({
+      status: 'expired',
+      result: 'expired',
+      activatedAt: null,
+    });
+  });
+
   test('identifies seeded market commentary and illustrative sentiment', async () => {
     const outlook = await request('/market/outlook');
     const research = await request('/market/research');
@@ -547,7 +660,7 @@ describe('community demo API', () => {
     const suffix = Date.now();
     const ownerJar = new Map();
     const otherJar = new Map();
-    const expertJar = new Map();
+    const staffOwnerJar = new Map();
     const register = async (jar, name, email) => {
       const created = await requestWithJar(jar, '/auth/register', {
         method: 'POST',
@@ -566,14 +679,18 @@ describe('community demo API', () => {
 
     const owner = await register(ownerJar, 'Forum Owner', `owner-${suffix}@nhterminal.local`);
     const other = await register(otherJar, 'Other Member', `other-${suffix}@nhterminal.local`);
-    const expert = await register(expertJar, 'Signal Expert', `expert-${suffix}@nhterminal.local`);
-    expect([owner.response.status, other.response.status, expert.response.status]).toEqual([
+    const staffOwner = await register(
+      staffOwnerJar,
+      'Terminal Owner',
+      `staff-owner-${suffix}@nhterminal.local`
+    );
+    expect([owner.response.status, other.response.status, staffOwner.response.status]).toEqual([
       201, 201, 201,
     ]);
 
     const sql = database();
-    await sql`delete from user_roles where user_id = ${expert.data.user.id}`;
-    await sql`insert into user_roles (user_id, role_id) select ${expert.data.user.id}, id from roles where code = 'expert'`;
+    await sql`insert into user_roles (user_id, role_id) select ${staffOwner.data.user.id}, id from roles where code = 'owner'`;
+    expect((await requestWithJar(staffOwnerJar, '/auth/me')).data.role).toBe('owner');
 
     const noBroadcast = await request('/community/live-session');
     expect(noBroadcast.data).toMatchObject({ status: 'offline', playbackUrl: null });
@@ -582,11 +699,11 @@ describe('community demo API', () => {
       body: JSON.stringify({ inputId: '0123456789abcdef0123456789abcdef' }),
     });
     expect(memberBroadcast.response.status).toBe(403);
-    const expertBroadcast = await requestWithJar(expertJar, '/community/live-session', {
+    const ownerBroadcast = await requestWithJar(staffOwnerJar, '/community/live-session', {
       method: 'PUT',
-      body: JSON.stringify({ inputId: '0123456789abcdef0123456789abcdef' }),
+      body: JSON.stringify({ inputId: '' }),
     });
-    expect(expertBroadcast.response.status).toBe(403);
+    expect(ownerBroadcast.response.status).toBe(200);
     const invalidBroadcast = await request('/community/live-session', {
       method: 'PUT',
       body: JSON.stringify({ inputId: 'not-a-cloudflare-id' }),
@@ -602,18 +719,18 @@ describe('community demo API', () => {
 
     const adminSignals = await request('/signals');
     const forbiddenSignalEdit = await requestWithJar(
-      expertJar,
+      ownerJar,
       `/signals/${adminSignals.data.items[0].id}`,
       {
         method: 'PUT',
-        body: JSON.stringify({ analysis: 'Must not overwrite another expert signal' }),
+        body: JSON.stringify({ analysis: 'Members cannot edit signals' }),
       }
     );
     expect(forbiddenSignalEdit.response.status).toBe(403);
-    const forbiddenArchiveFeed = await requestWithJar(expertJar, '/signals?archived=true');
+    const forbiddenArchiveFeed = await requestWithJar(ownerJar, '/signals?archived=true');
     expect(forbiddenArchiveFeed.response.status).toBe(403);
 
-    const ownedSignal = await requestWithJar(expertJar, '/signals', {
+    const ownedSignal = await requestWithJar(staffOwnerJar, '/signals', {
       method: 'POST',
       body: JSON.stringify({
         source: 'expert',
@@ -623,11 +740,11 @@ describe('community demo API', () => {
         entry: 1.1,
         stopLoss: 1.09,
         targets: [1.11],
-        analysis: 'Expert-owned signal',
+        analysis: 'Owner-published signal',
       }),
     });
     expect(ownedSignal.response.status).toBe(201);
-    const ownedSignalEdit = await requestWithJar(expertJar, `/signals/${ownedSignal.data.id}`, {
+    const ownedSignalEdit = await requestWithJar(staffOwnerJar, `/signals/${ownedSignal.data.id}`, {
       method: 'PUT',
       body: JSON.stringify({ analysis: 'Owner edit allowed' }),
     });
@@ -700,10 +817,156 @@ describe('community demo API', () => {
     expect(forbiddenMessages.response.status).toBe(403);
     expect(forbiddenRead.response.status).toBe(403);
 
+    const matchingRecipients = await requestWithJar(
+      ownerJar,
+      '/conversations/recipients?search=Other%20Member'
+    );
+    expect(matchingRecipients.data.items).toContainEqual({
+      id: other.data.user.id,
+      name: 'Other Member',
+      username: null,
+    });
+    const reopen = (jar, recipientId) =>
+      requestWithJar(jar, '/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ recipientId }),
+      });
+    const self = await reopen(ownerJar, owner.data.user.id);
+    expect(self.response.status).toBe(400);
+    const [firstChat, reverseChat] = await Promise.all([
+      reopen(ownerJar, other.data.user.id),
+      reopen(otherJar, owner.data.user.id),
+    ]);
+    expect(firstChat.response.status).toBe(200);
+    expect(reverseChat.data).toMatchObject({ id: firstChat.data.id, title: 'Forum Owner' });
+    expect(firstChat.data.title).toBe('Other Member');
+    const directMessages = `/conversations/${firstChat.data.id}/messages`;
+    const sendPrivate = () =>
+      requestWithJar(ownerJar, directMessages, {
+        method: 'POST',
+        body: JSON.stringify({ body: 'Private message test', clientRequestId: 'direct-chat-test' }),
+      });
+    const outgoing = await sendPrivate();
+    expect(outgoing.response.status).toBe(201);
+    expect((await sendPrivate()).data.id).toBe(outgoing.data.id);
+    const incoming = await requestWithJar(otherJar, directMessages);
+    expect(incoming.data.items).toEqual([outgoing.data]);
+    expect((await requestWithJar(otherJar, '/conversations')).data.items).toContainEqual(
+      expect.objectContaining({ id: firstChat.data.id, unreadCount: 1 })
+    );
+    expect((await requestWithJar(staffOwnerJar, directMessages)).response.status).toBe(403);
+    expect(
+      (
+        await requestWithJar(staffOwnerJar, directMessages, {
+          method: 'POST',
+          body: JSON.stringify({ body: 'Staff cannot join private chat' }),
+        })
+      ).response.status
+    ).toBe(403);
+
+    const contactAdmin = () =>
+      requestWithJar(ownerJar, '/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ contactAdmin: true }),
+      });
+    const support = await contactAdmin();
+    expect(support.response.status).toBe(200);
+    expect((await contactAdmin()).data.id).toBe(support.data.id);
+    expect((await request('/conversations')).data.items).toContainEqual(
+      expect.objectContaining({ id: support.data.id, title: 'Forum Owner' })
+    );
+
     const moderatedDelete = await request(`/community/forum/${secondPost.data.id}`, {
       method: 'DELETE',
     });
     expect(moderatedDelete.response.status).toBe(200);
+  });
+
+  test('keeps forum reports private, deduplicates them, and reviews reported threads', async () => {
+    const member = new Map();
+    const email = `reporter-${Date.now()}@nhterminal.local`;
+    const post = (jar, path, body) =>
+      requestWithJar(jar, path, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    const registered = await post(member, '/auth/register', {
+      name: 'Report Test Member',
+      email,
+      password: 'MemberPass123!',
+    });
+    await post(member, '/auth/verify-email', {
+      token: registered.data.developmentVerificationToken,
+    });
+    await post(member, '/auth/login', { email, password: 'MemberPass123!' });
+
+    const topic = await post(cookieJar, '/community/forum', { body: 'Moderation test topic' });
+    const another = await post(cookieJar, '/community/forum', {
+      body: 'Moderation test dismissal',
+    });
+    const commentsPath = `/community/forum/${topic.data.id}/comments`;
+    const comment = await post(cookieJar, commentsPath, { body: 'Reported text as submitted' });
+    const reply = await post(cookieJar, commentsPath, {
+      parentId: comment.data.id,
+      body: 'Reply to remove',
+    });
+    const queue = '/community/forum-reports';
+    const submit = (payload) => post(member, queue, { reason: 'spam', ...payload });
+    const reportComment = { postId: topic.data.id, commentId: comment.data.id };
+    expect(
+      (await submit({ postId: another.data.id, commentId: comment.data.id })).response.status
+    ).toBe(404);
+    expect((await submit(reportComment)).data).toEqual({ alreadyReported: false });
+    expect((await submit(reportComment)).data).toEqual({ alreadyReported: true });
+    expect(
+      (await submit({ postId: topic.data.id, commentId: reply.data.id })).response.status
+    ).toBe(201);
+    expect((await submit({ postId: another.data.id })).response.status).toBe(201);
+    await request(`${commentsPath}/${comment.data.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ body: 'Edited text after report' }),
+    });
+    expect((await requestWithJar(member, queue)).response.status).toBe(403);
+    const pending = (await request(queue)).data;
+    const root = pending.items.find((report) => report.commentId === comment.data.id);
+    expect(root).toMatchObject({
+      reportedBody: 'Reported text as submitted',
+      currentBody: 'Edited text after report',
+    });
+    expect(root).not.toHaveProperty('reporterId');
+    const reviewPath = `${queue}/${root.id}/review`;
+    expect((await post(member, reviewPath, { action: 'remove' })).response.status).toBe(403);
+
+    const decisions = await Promise.all([
+      post(cookieJar, reviewPath, { action: 'remove', note: 'Confirmed spam' }),
+      post(cookieJar, reviewPath, { action: 'remove' }),
+    ]);
+    expect(decisions.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+    expect((await requestWithJar(member, commentsPath)).data.items).toEqual([]);
+    expect((await request(`${queue}?status=removed`)).data.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ commentId: comment.data.id, contentRemoved: true }),
+        expect.objectContaining({ commentId: reply.data.id, contentRemoved: true }),
+      ])
+    );
+
+    const dismissed = pending.items.find((report) => report.postId === another.data.id);
+    expect(
+      (await post(cookieJar, `${queue}/${dismissed.id}/review`, { action: 'dismiss' })).data.status
+    ).toBe('dismissed');
+    expect((await request('/community/forum')).data.items).toContainEqual(
+      expect.objectContaining({ id: another.data.id })
+    );
+    expect((await submit({ postId: topic.data.id })).response.status).toBe(201);
+    const postReport = (await request(queue)).data.items.find(
+      (item) => item.postId === topic.data.id
+    );
+    expect(
+      (await post(cookieJar, `${queue}/${postReport.id}/review`, { action: 'remove' })).data.status
+    ).toBe('removed');
+    expect((await request('/community/forum')).data.items).not.toContainEqual(
+      expect.objectContaining({ id: topic.data.id })
+    );
   });
 
   test('returns delivered messages and clears unread conversation state', async () => {

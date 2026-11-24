@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480">
+  <rect width="960" height="480" fill="#101923"/>
+  <g fill="none" stroke="#273443">
+    <path d="M70 115H880M70 175H880M70 235H880M70 295H880M70 355H880M70 415H880"/>
+    <path d="M110 105V415M230 105V415M350 105V415M470 105V415M590 105V415M710 105V415M830 105V415"/>
+  </g>
+  <g font-family="system-ui,sans-serif">
+    <text x="70" y="62" fill="#eee8d9" font-size="27" font-weight="700">XAU/USD</text>
+    <text x="880" y="62" fill="#a0adbc" font-size="17" text-anchor="end">Illustrative chart</text>
+  </g>
+  <path d="M70 300H880" stroke="#c5a553" stroke-dasharray="6 8"/>
+  <path d="M110 350L174 321L238 342L302 293L366 315L430 262L494 230L558 255L622 208L686 227L750 172L818 184" fill="none" stroke="#ebc66c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="818" cy="184" r="7" fill="#ebc66c"/>
+</svg>

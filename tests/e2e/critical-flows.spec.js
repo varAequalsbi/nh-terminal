@@ -22,6 +22,22 @@ test('admin navigates core data areas and logs out', async ({ page }) => {
   await expect(page.getByText(/Sample market commentary for preview/)).toBeVisible();
   await page.getByRole('button', { name: 'Kalender' }).click();
   await expect(page.getByText(/Historical sample events for preview/)).toBeVisible();
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 700 });
+  const search = page.getByRole('textbox', { name: 'Search calendar events' });
+  const country = page.getByRole('combobox', { name: 'Filter by country' });
+  const impact = page.getByRole('combobox', { name: 'Filter by impact' });
+  await expect(search).toBeVisible();
+  await expect(country).toBeVisible();
+  await expect(impact).toBeVisible();
+  const [searchBox, countryBox, impactBox] = await Promise.all([
+    search.boundingBox(),
+    country.boundingBox(),
+    impact.boundingBox(),
+  ]);
+  expect(searchBox.y + searchBox.height).toBeLessThan(countryBox.y);
+  expect(countryBox.y).toBe(impactBox.y);
+  await page.setViewportSize(desktop);
   await page.getByRole('button', { name: 'Community', exact: true }).click();
   await expect(page).toHaveURL(/\/community/);
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
@@ -45,6 +61,7 @@ test('admin publishes a signal with validated trade levels', async ({ page }) =>
   await page.getByRole('button', { name: /review signal/i }).click();
   await expect(page.getByText('Review before publishing')).toBeVisible();
   await page.getByRole('button', { name: /confirm publish/i }).click();
+  await expect(page.getByRole('dialog', { name: 'New signal' })).toBeHidden();
   await expect(page.getByText('Signal published.')).toBeVisible();
   await page.getByRole('button', { name: 'TEAM EXPERT' }).click();
   await page.locator('.signal-card').filter({ hasText: analysis }).click();
@@ -66,7 +83,14 @@ test('admin publishes a signal with validated trade levels', async ({ page }) =>
 test('admin can review an expert signal on a phone-sized screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/signal');
-  await page.getByRole('button', { name: /add signal/i }).click();
+  const addSignal = page.getByRole('button', { name: /add signal/i });
+  const dialog = page.getByRole('dialog', { name: 'New signal' });
+  await addSignal.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(addSignal).toBeFocused();
+  await addSignal.click();
   await page.getByLabel('Symbol').selectOption('EURUSD');
   await page.getByLabel('Entry').fill('1.1000');
   await page.getByLabel('Stop Loss').fill('1.0900');
@@ -74,11 +98,13 @@ test('admin can review an expert signal on a phone-sized screen', async ({ page 
   await page.getByLabel('Analysis').fill('Mobile review');
   await page.getByRole('button', { name: /review signal/i }).click();
   await expect(page.getByText('Review before publishing')).toBeVisible();
-  const viewportFits = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth
+  const viewportFits = await dialog.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth
   );
   expect(viewportFits).toBe(true);
-  await expect(page.getByRole('button', { name: /confirm publish/i })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /confirm publish/i })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close signal form' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('admin sees the pending Live Trade setup without technical controls', async ({ page }) => {
@@ -116,14 +142,59 @@ test('new member verifies email and cannot see admin publishing controls', async
   await expect(page.getByRole('button', { name: /create announcement/i })).toHaveCount(0);
   await page.goto('/community?tab=live');
   await expect(page.getByLabel('Cloudflare Stream Live Input ID')).toHaveCount(0);
+  await page.goto('/community?tab=chat');
+  await page.setViewportSize({ width: 390, height: 700 });
+  const conversations = page.getByRole('heading', { name: 'Conversations' });
+  await expect(conversations).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Moderation' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Contact admin' }).click();
+  await expect(conversations).toBeHidden();
+  await expect(page.getByText('No messages yet.')).toBeVisible();
+  await page.getByPlaceholder('Write a message...').fill('Test message to admin');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('.bubble.sent', { hasText: 'Test message to admin' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to conversations' }).click();
+  await expect(conversations).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeHidden();
 });
 
-test('admin publishes a forum post and opens a conversation', async ({ page }) => {
+test('admin opens an image post, comments, and removes it through moderation', async ({ page }) => {
   await page.goto('/community?tab=forum');
   const composer = page.locator('textarea').first();
-  await composer.fill(`Playwright forum post ${Date.now()}`);
-  await page.getByRole('button', { name: /send/i }).first().click();
-  await expect(page.getByText(/Playwright forum post/).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Chat', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'CONVERSATIONS' })).toBeVisible();
+  const body = `Playwright forum post ${Date.now()}`;
+  await composer.fill(body);
+  await page.getByLabel('Photo', { exact: true }).setInputFiles('designpng/Market-Chart.png');
+  await expect(page.getByAltText('Photo preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  const card = page.locator('.member-card').filter({ hasText: body });
+  await card.getByRole('link', { name: new RegExp(body) }).click();
+  await expect(page.getByRole('heading', { name: body })).toBeVisible();
+  const postUrl = page.url();
+  await page.reload();
+  const image = page.locator('.forum-reading-post img');
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+  await page.getByPlaceholder('Write a comment…').fill('Checking the discussion below the image');
+  await page.getByRole('button', { name: 'Send comment' }).click();
+  await expect(page.getByText('Checking the discussion below the image')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to forum' }).click();
+  await expect(card.getByRole('link', { name: '1 comment' })).toBeVisible();
+  await card.getByRole('button', { name: 'Report post' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Submit a report' });
+  await dialog.getByRole('radio', { name: 'Scam' }).check();
+  await dialog.getByRole('textbox', { name: 'Details (optional)' }).fill('Review this chart');
+  await dialog.getByRole('button', { name: 'Send report' }).click();
+  await expect(card.getByText('Report sent')).toBeVisible();
+  await page.getByRole('button', { name: 'Moderation' }).click();
+  const report = page.locator('.forum-report-card').filter({ hasText: body });
+  await expect(report.getByText('Report details: Review this chart')).toBeVisible();
+  await report.getByRole('button', { name: 'Remove content' }).click();
+  await report.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(report).toHaveCount(0);
+  await page.getByLabel('Status').selectOption('removed');
+  await expect(report.getByText('Content removed', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Forum', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.goto(postUrl);
+  await expect(page.getByRole('heading', { name: 'Post unavailable' })).toBeVisible();
 });

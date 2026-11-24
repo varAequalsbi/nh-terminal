@@ -3,10 +3,14 @@ import type {
   Announcement,
   ApiPage,
   ChatMessage,
+  ChatRecipient,
   Conversation,
   Course,
   EconomicEvent,
   ForumPost,
+  ForumReport,
+  ForumReportReason,
+  ForumReportStatus,
   MarketPrice,
   PriceCandle,
   Signal,
@@ -51,8 +55,20 @@ export const dataService = {
     sentiment: (symbol: string) => detail<any>(`/market/sentiment/${symbol}`),
   },
   community: {
+    report: async (input: {
+      postId: string;
+      commentId?: string;
+      reason: ForumReportReason;
+      details: string;
+    }) => (await api.post('/community/forum-reports', input)).data as { alreadyReported: boolean },
+    reports: (status: ForumReportStatus, cursor?: string) =>
+      list<ForumReport>('/community/forum-reports', { status, cursor, limit: 20 }),
+    reviewReport: async (id: string, input: { action: 'remove' | 'dismiss'; note: string }) =>
+      (await api.post(`/community/forum-reports/${id}/review`, input)).data,
     posts: (params?: ListParams) => list<ForumPost>('/community/forum', params),
-    createPost: async (input: { body: string }) => (await api.post('/community/forum', input)).data,
+    post: (id: string) => detail<ForumPost>(`/community/forum/${encodeURIComponent(id)}`),
+    createPost: async (input: { body: string; imageUrl?: string }) =>
+      (await api.post('/community/forum', input)).data as ForumPost,
     comments: (postId: string) => list<any>(`/community/forum/${postId}/comments`),
     createComment: async (postId: string, input: { body: string; parentId?: string | null }) =>
       (await api.post(`/community/forum/${postId}/comments`, input)).data,
@@ -62,10 +78,13 @@ export const dataService = {
   },
   chat: {
     conversations: (params?: ListParams) => list<Conversation>('/conversations', params),
+    recipients: (search: string) => list<ChatRecipient>('/conversations/recipients', { search }),
+    open: async (input: { recipientId: string } | { contactAdmin: true }) =>
+      (await api.post('/conversations', input)).data as Conversation,
     messages: (conversationId: string, params?: ListParams) =>
       list<ChatMessage>(`/conversations/${conversationId}/messages`, params),
-    send: async (conversationId: string, body: string) =>
-      (await api.post(`/conversations/${conversationId}/messages`, { body })).data,
+    send: async (conversationId: string, body: string, clientRequestId: string) =>
+      (await api.post(`/conversations/${conversationId}/messages`, { body, clientRequestId })).data,
     markRead: async (conversationId: string) =>
       (await api.post(`/conversations/${conversationId}/read`)).data,
   },

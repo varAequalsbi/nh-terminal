@@ -49,7 +49,7 @@ export const openApiDocument = {
     '/tiers': { get: operation('Reward tiers') },
     '/signals': {
       get: operation('List signals'),
-      post: operation('Publish signal', { body: true }),
+      post: operation('Publish Market, Limit, or Stop signal with optional expiry', { body: true }),
     },
     '/signals/{id}': {
       get: operation('Signal detail'),
@@ -67,6 +67,7 @@ export const openApiDocument = {
       post: operation('Create post', { body: true }),
     },
     '/community/forum/{id}': {
+      get: operation('Open a forum post'),
       put: operation('Edit post', { body: true }),
       delete: operation('Delete post'),
     },
@@ -78,7 +79,20 @@ export const openApiDocument = {
       put: operation('Edit comment', { body: true }),
       delete: operation('Delete comment'),
     },
-    '/conversations': { get: operation('Conversations') },
+    '/community/forum-reports': {
+      get: operation('List forum reports for moderation'),
+      post: operation('Report a forum post or comment', { body: true }),
+    },
+    '/community/forum-reports/{id}/review': {
+      post: operation('Review and remove or dismiss a forum report', { body: true }),
+    },
+    '/conversations': {
+      get: operation('Conversations'),
+      post: operation('Open or reuse a private conversation', { body: true }),
+    },
+    '/conversations/recipients': {
+      get: operation('Search available chat recipients by name or username'),
+    },
     '/conversations/{id}/messages': {
       get: operation('Messages'),
       post: operation('Send message', { body: true }),

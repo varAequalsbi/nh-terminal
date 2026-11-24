@@ -35,7 +35,7 @@ A modern, full-featured trading platform built with React 18, featuring real-tim
 
 - **Forum** - Discussion threads and community posts
 - **Live Trading Chat** - Real-time trading conversations
-- **Server-enforced access control** - Centralized permissions, owner-only expert signal edits, owner/moderator forum changes, and conversation membership checks
+- **Server-enforced access control** - Verified email is required for member access. Admins and owners manage signals, announcements, and live sessions. Members manage their own forum content, staff can moderate it, and private conversations require participation.
 - **Announcements** - Important platform announcements
 - **User Tiers** - Community member ranking system
 - **Media Support** - Photo and video attachments

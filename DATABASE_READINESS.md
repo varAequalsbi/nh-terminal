@@ -57,6 +57,27 @@ Before production, create a provider snapshot, run migrations as a separate
 deployment step, smoke-test the API, and retain the previous application build.
 Do not run migrations concurrently from every serverless function.
 
+Migration 006 renames Super Admin to Owner and converts Expert and Moderator
+grants to Member. Existing Admin grants stay in place. Rolling back restores
+the retired role definitions without regranting retired privileges. Take a
+snapshot if those grants need to be recoverable.
+
+If there is no existing Owner, have the designated owner register and verify
+their email. A database operator can grant the role to that specific account
+using the following query. Replace the example address with the verified
+owner's email and check the returned user ID.
+
+```sql
+insert into user_roles (user_id, role_id)
+select users.id, roles.id
+from users cross join roles
+where lower(users.email) = lower('owner@example.com')
+  and users.status = 'active' and users.email_verified_at is not null
+  and users.deleted_at is null and roles.code = 'owner'
+on conflict (user_id, role_id) do nothing
+returning user_id;
+```
+
 ## Purchase checklist
 
 The chosen plan must provide:

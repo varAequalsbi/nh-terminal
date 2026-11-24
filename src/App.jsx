@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -6,6 +6,7 @@ import {
   Navigate,
   useLocation,
   useNavigate,
+  useNavigationType,
 } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Header from './components/Layout/Header';
@@ -30,11 +31,41 @@ const ProfilePage = lazy(() => import('./components/Profile/ProfilePage'));
 const InfoPage = lazy(() => import('./components/Info/InfoPage'));
 const SettingsPage = lazy(() => import('./components/Settings/SettingsPage'));
 
+function useMobileTabScroll({ pathname, search, hash }) {
+  const navigationType = useNavigationType();
+  const path = pathname.replace(/\/$/, '') || '/';
+  const params = new URLSearchParams(search);
+  const tab = params.get('tab');
+  const section =
+    path === '/market'
+      ? `${path}:${tab === 'kalender' ? 'calendar' : tab || 'chart'}`
+      : path === '/community'
+        ? `${path}:${tab || 'forum'}`
+        : path === '/signal'
+          ? `${path}:${params.get('mode') || 'ai'}`
+          : path;
+  const previousSection = useRef(section);
+
+  useLayoutEffect(() => {
+    const changed = previousSection.current !== section;
+    previousSection.current = section;
+    if (
+      changed &&
+      navigationType !== 'POP' &&
+      !hash &&
+      window.matchMedia('(max-width: 767px)').matches
+    ) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [section, navigationType, hash]);
+}
+
 function AppContent() {
   const [session, setSession] = useState(readSession);
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  useMobileTabScroll(location);
 
   useEffect(() => {
     if (!session?.user?.id) return undefined;
@@ -56,10 +87,6 @@ function AppContent() {
     };
   }, [session?.user?.id]);
 
-  const handleTabChange = (tab) => {
-    navigate(`/${tab}`);
-  };
-
   const handleLogout = async () => {
     if (!window.confirm('Log out of NH Terminal?')) return;
     try {
@@ -73,13 +100,8 @@ function AppContent() {
   };
 
   const handleLoginSuccess = (nextSession) => {
-    const resolved = nextSession?.user
-      ? nextSession
-      : {
-          user: { id: 'demo-member', name: 'NH Member', email: '', role: 'member', tier: 'PRIME' },
-        };
-    writeSession(resolved);
-    setSession(resolved);
+    writeSession(nextSession);
+    setSession(nextSession);
   };
 
   const handleSessionUserUpdate = (user) => {
@@ -96,9 +118,16 @@ function AppContent() {
 
   if (env.maintenanceMode) return <StateScreen state="maintenance" />;
 
+  const isChatWorkspace =
+    Boolean(session) &&
+    location.pathname.replace(/\/$/, '') === '/community' &&
+    new URLSearchParams(location.search).get('tab') === 'chat';
+
   return (
-    <>
-      {session && <Header onTabChange={handleTabChange} onLogout={handleLogout} />}
+    <div
+      className={isChatWorkspace ? 'chat-workspace-shell' : session ? 'app-page-shell' : undefined}
+    >
+      {session && <Header onLogout={handleLogout} />}
 
       {import.meta.env.VITE_DEMO_PREVIEW === 'true' && (
         <div className="client-preview-banner" role="status">
@@ -107,7 +136,12 @@ function AppContent() {
         </div>
       )}
 
-      <main className="min-h-screen" style={{ background: '#050a10' }}>
+      <main
+        className={
+          isChatWorkspace ? 'chat-workspace-main' : session ? 'app-page-main' : 'min-h-screen'
+        }
+        style={{ background: '#050a10' }}
+      >
         <Suspense
           fallback={<RouteSkeleton route={location.pathname.split('/')[1] || 'dashboard'} />}
         >
@@ -124,13 +158,7 @@ function AppContent() {
             />
             <Route
               path="/signup"
-              element={
-                !session ? (
-                  <SignupPage onLoginSuccess={handleLoginSuccess} />
-                ) : (
-                  <Navigate to="/dashboard" replace />
-                )
-              }
+              element={!session ? <SignupPage /> : <Navigate to="/dashboard" replace />}
             />
             <Route
               path="/forgot-password"
@@ -161,8 +189,8 @@ function AppContent() {
         </Suspense>
       </main>
 
-      {session && <Footer />}
-    </>
+      {session && !isChatWorkspace && <Footer />}
+    </div>
   );
 }
 

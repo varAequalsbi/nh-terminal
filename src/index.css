@@ -561,3 +561,61 @@ textarea::placeholder {
   font-weight: 600;
   text-align: center;
 }
+
+.app-page-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-page-main {
+  flex: 1;
+}
+
+.chat-workspace-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.chat-workspace-shell > .site-header {
+  flex: none;
+  height: 72px;
+}
+
+.chat-workspace-shell .header-inner {
+  height: 100%;
+  max-width: none;
+  padding-inline: clamp(12px, 2vw, 24px);
+}
+
+.chat-workspace-shell .client-preview-banner {
+  flex: none;
+  padding-block: 5px;
+}
+
+.chat-workspace-main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 767px) {
+  .chat-workspace-shell {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .chat-workspace-shell > .site-header {
+    height: 52px;
+  }
+
+  .chat-workspace-shell .nh-logo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .chat-workspace-shell .client-preview-banner {
+    font-size: 0.75rem;
+  }
+}
