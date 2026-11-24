@@ -6,7 +6,7 @@ import { authService } from '../../services/authService';
 import Turnstile, { turnstileSiteKey } from './Turnstile';
 import './login.css';
 
-export default function SignupPage({ onLoginSuccess }) {
+export default function SignupPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState({});
@@ -36,15 +36,10 @@ export default function SignupPage({ onLoginSuccess }) {
         password: form.password,
         turnstileToken: botToken || undefined,
       });
-      if (data.requiresVerification) {
-        const delivery = data.verificationEmailDelivered === false ? '&delivery=failed' : '';
-        navigate(`/verify-email?email=${encodeURIComponent(data.user.email)}${delivery}`, {
-          replace: true,
-        });
-      } else {
-        onLoginSuccess({ user: data.user });
-        navigate('/dashboard', { replace: true });
-      }
+      const delivery = data.verificationEmailDelivered === false ? '&delivery=failed' : '';
+      navigate(`/verify-email?email=${encodeURIComponent(data.user.email)}${delivery}`, {
+        replace: true,
+      });
     } catch (error) {
       setBotToken('');
       setBotReset((value) => value + 1);

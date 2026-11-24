@@ -72,6 +72,8 @@ const schemas = [
         source: z.literal('expert').optional(),
         symbol: text(3, 20),
         direction: z.enum(['BUY', 'SELL']),
+        entryType: z.enum(['market', 'limit', 'stop']).optional(),
+        expiresAt: z.iso.datetime({ offset: true }).optional(),
         entry: z.number().finite().positive(),
         stopLoss: z.number().finite().positive(),
         targets: z.array(z.number().finite().positive()).min(1).max(5),
@@ -86,6 +88,8 @@ const schemas = [
     z
       .object({
         status: z.enum(['target-hit', 'stopped', 'cancelled', 'expired', 'completed']).optional(),
+        entryType: z.enum(['market', 'limit', 'stop']).optional(),
+        expiresAt: z.iso.datetime({ offset: true }).optional(),
         exitPrice: z.number().finite().positive().optional(),
         entry: z.number().finite().positive().optional(),
         stopLoss: z.number().finite().positive().optional(),
@@ -97,7 +101,17 @@ const schemas = [
       .strict(),
   ],
   ['POST', /^\/signals\/[^/]+\/archive$/, z.object({ reason: text(3, 500) }).strict()],
-  ['POST', /^\/community\/forum$/, body],
+  [
+    'POST',
+    /^\/community\/forum$/,
+    body.extend({
+      imageUrl: z
+        .string()
+        .max(240_000)
+        .regex(/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/)
+        .optional(),
+    }),
+  ],
   ['PUT', /^\/community\/forum\/[^/]+$/, body],
   [
     'POST',
@@ -105,6 +119,36 @@ const schemas = [
     z.object({ body: text(1, 5_000), parentId: z.string().uuid().optional() }).strict(),
   ],
   ['PUT', /^\/community\/forum\/[^/]+\/comments\/[^/]+$/, body],
+  [
+    'POST',
+    /^\/community\/forum-reports$/,
+    z
+      .object({
+        postId: z.uuid(),
+        commentId: z.uuid().optional(),
+        reason: z.enum(['spam', 'harassment', 'scam', 'other']),
+        details: z.string().trim().max(500).optional(),
+      })
+      .strict(),
+  ],
+  [
+    'POST',
+    /^\/community\/forum-reports\/[^/]+\/review$/,
+    z
+      .object({
+        action: z.enum(['remove', 'dismiss']),
+        note: z.string().trim().max(500).optional(),
+      })
+      .strict(),
+  ],
+  [
+    'POST',
+    /^\/conversations$/,
+    z.union([
+      z.object({ recipientId: z.uuid() }).strict(),
+      z.object({ contactAdmin: z.literal(true) }).strict(),
+    ]),
+  ],
   [
     'POST',
     /^\/conversations\/[^/]+\/messages$/,
@@ -149,7 +193,15 @@ export function validateListQuery(path, query) {
         archived: z.enum(['true', 'false']).optional(),
         source: z.enum(['expert', 'ai']).optional(),
         status: z
-          .enum(['running', 'target-hit', 'stopped', 'cancelled', 'expired', 'completed'])
+          .enum([
+            'published',
+            'running',
+            'target-hit',
+            'stopped',
+            'cancelled',
+            'expired',
+            'completed',
+          ])
           .optional(),
         session: z.enum(['Asia', 'London', 'New York']).optional(),
         result: z.enum(['open', 'win', 'loss', 'breakeven', 'cancelled', 'expired']).optional(),
@@ -167,13 +219,20 @@ export function validateListQuery(path, query) {
         period: z.enum(['Today', 'Tomorrow', 'This Week']).optional(),
       })
       .strict();
+  else if (path === '/conversations/recipients')
+    schema = z.object({ search: text(2, 80) }).strict();
+  else if (path === '/community/forum-reports')
+    schema = z
+      .object({ ...common, status: z.enum(['pending', 'removed', 'dismissed']).optional() })
+      .strict();
+  else if (/^\/conversations\/[^/]+\/messages$/.test(path))
+    schema = z.object({ ...common, newest: z.literal('true').optional() }).strict();
   else if (
     path === '/community/forum' ||
     path === '/conversations' ||
     path === '/community/announcements' ||
     path === '/courses' ||
-    /^\/community\/forum\/[^/]+\/comments$/.test(path) ||
-    /^\/conversations\/[^/]+\/messages$/.test(path)
+    /^\/community\/forum\/[^/]+\/comments$/.test(path)
   )
     schema = z.object(common).strict();
   else return query;
@@ -217,7 +276,9 @@ export function assertApiResponse(method, path, result) {
       '/signals',
       '/market/calendar',
       '/community/forum',
+      '/community/forum-reports',
       '/conversations',
+      '/conversations/recipients',
       '/community/announcements',
       '/courses',
     ].includes(path) ||

@@ -62,118 +62,6 @@ body,
     padding: 8px;
   }
 
-  .site-footer {
-    margin: 42px 16px 24px;
-    max-width: none;
-    padding: 0;
-  }
-
-  .footer-main {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .footer-brand {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 12px;
-    padding: 18px;
-    border: 1px solid #202b38;
-    border-radius: 20px;
-    background: linear-gradient(135deg, #0c141f, #101824);
-  }
-
-  .footer-brand .nh-logo {
-    width: 56px;
-    height: 64px;
-    flex-shrink: 0;
-    transform: none;
-  }
-
-  .footer-brand p {
-    font-size: 13px;
-    line-height: 1.4;
-  }
-
-  .footer-links,
-  .footer-links:nth-of-type(2),
-  .footer-links:nth-of-type(3) {
-    width: 100%;
-    border-bottom: 1px solid #202b38;
-  }
-
-  .footer-links summary {
-    min-height: 50px;
-    margin: 0;
-    padding: 0 4px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 14px;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .footer-links summary svg {
-    display: block;
-    color: #b38d0b;
-    transition: transform 0.2s ease;
-  }
-
-  .footer-links[open] summary svg {
-    transform: rotate(180deg);
-  }
-
-  .footer-link-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 10px;
-    padding: 0 0 14px;
-  }
-
-  details.footer-links:not([open]) > .footer-link-list {
-    display: none;
-  }
-
-  .footer-links a {
-    min-height: 40px;
-    padding: 0 4px;
-    display: flex;
-    align-items: center;
-    font-size: 13px;
-  }
-
-  .footer-bottom {
-    height: auto;
-    margin-top: 22px;
-    padding: 16px;
-    gap: 14px;
-    flex-direction: column;
-    border-radius: 18px;
-    font-size: 12px;
-    text-align: center;
-  }
-
-  .footer-bottom div {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-  }
-
-  .footer-bottom a {
-    min-height: 40px;
-    padding: 6px 3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    line-height: 1.2;
-  }
-
   /* Dashboard */
   .dashboard-page {
     width: 100%;
@@ -383,42 +271,6 @@ body,
 
   .signals-heading h1 {
     font-size: 22px;
-  }
-
-  .heading-actions {
-    gap: 7px;
-  }
-
-  .heading-actions button {
-    height: 38px;
-    padding: 0 10px;
-    font-size: 10px;
-  }
-
-  .heading-actions .admin-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    min-width: 38px;
-    max-width: 38px;
-    height: 38px;
-    padding: 0;
-    gap: 0;
-    font-size: 0;
-  }
-
-  .heading-actions .admin-button span {
-    display: none;
-  }
-
-  .heading-actions .admin-button svg {
-    margin: 0;
-    flex-shrink: 0;
-  }
-
-  .new-signal-panel {
-    padding: 20px;
   }
 
   .upload-row {
@@ -658,68 +510,8 @@ body,
     margin-top: 24px;
   }
 
-  .calendar-filters {
-    height: auto;
-  }
-
-  .calendar-filters > div {
-    height: auto;
-    min-height: 62px;
-    overflow-x: auto;
-    padding: 8px;
-  }
-
-  .calendar-filters button {
-    min-width: 105px;
-    height: 42px;
-  }
-
-  .calendar-filters > div:last-child span,
-  .calendar-filters > div:last-child button {
-    display: none;
-  }
-
-  .calendar-filters label {
-    min-width: 100%;
-    width: 100%;
-  }
-
   .event-list {
     margin-top: 20px;
-  }
-
-  .market-event {
-    height: 67px;
-    padding: 0 8px;
-    gap: 7px;
-  }
-
-  .cal-time {
-    width: 64px;
-    height: 36px;
-  }
-
-  .us-flag {
-    width: 36px;
-    height: 25px;
-  }
-
-  .market-event > i {
-    height: 30px;
-  }
-
-  .market-event > strong {
-    font-size: 9px;
-  }
-
-  .market-event > span:not(.cal-time),
-  .market-event > i:nth-of-type(n + 3) {
-    display: none;
-  }
-
-  .event-bars u {
-    width: 4px;
-    height: 22px;
   }
 
   /* Community */
@@ -848,34 +640,10 @@ body,
     display: none;
   }
 
-  .comment-box {
-    height: 51px;
-  }
-
-  .chat-view {
-    height: 720px;
-    margin-top: 25px;
-    grid-template-columns: 1fr;
-  }
-
-  .chat-view > aside {
-    display: none;
-  }
-
-  .chat-room {
-    padding: 80px 12px 15px;
-  }
-
   .bubble {
     width: 92%;
     padding: 15px;
     font-size: 12px;
-  }
-
-  .chat-room .comment-box {
-    left: 12px;
-    right: 12px;
-    bottom: 15px;
   }
 
   .announcement-form {
@@ -1038,7 +806,6 @@ body,
 
 @media (min-width: 768px) and (max-width: 1050px) {
   .header-inner,
-  .site-footer,
   .dashboard-page,
   .signals-page,
   .market-page,
@@ -1203,21 +970,20 @@ body,
     max-width: 100%;
   }
 
-  .stream-admin input,
-  .comment-box input {
+  .stream-admin input {
     min-width: 0;
     max-width: 100%;
   }
 
-  .forum-composer > div {
+  .forum-composer > .forum-compose-actions {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 8px !important;
     width: 100% !important;
   }
 
-  .forum-composer button,
-  .forum-composer button:last-child {
+  .forum-composer .forum-compose-actions button,
+  .forum-composer .forum-compose-actions button:last-child {
     width: 100% !important;
     min-width: 0 !important;
     margin-left: 0 !important;
@@ -1225,7 +991,7 @@ body,
     justify-content: center !important;
   }
 
-  .forum-composer button:last-child {
+  .forum-composer .forum-compose-actions button:last-child {
     grid-column: 1 / -1;
   }
 
@@ -1301,9 +1067,5 @@ body,
 
   .tier-step > span u {
     margin-inline: 6px;
-  }
-
-  .footer-link-list {
-    grid-template-columns: 1fr;
   }
 }

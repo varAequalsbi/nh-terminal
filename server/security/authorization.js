@@ -1,33 +1,24 @@
 import { ApiError } from '../api-error.js';
 
+const memberPermissions = new Set(['forum.write', 'message.write']);
+const managementPermissions = new Set([
+  ...memberPermissions,
+  'forum.moderate',
+  'signal.publish',
+  'signal.edit.any',
+  'signal.delete',
+  'announcement.publish',
+  'live-session.manage',
+]);
+
 export const permissionsByRole = Object.freeze({
-  member: new Set(['forum.write', 'message.write']),
-  expert: new Set(['forum.write', 'message.write', 'signal.publish', 'signal.edit.own']),
-  moderator: new Set(['forum.write', 'message.write', 'forum.moderate']),
-  admin: new Set([
-    'forum.write',
-    'message.write',
-    'forum.moderate',
-    'signal.publish',
-    'signal.edit.any',
-    'signal.delete',
-    'announcement.publish',
-    'live-session.manage',
-  ]),
-  'super-admin': new Set([
-    'forum.write',
-    'message.write',
-    'forum.moderate',
-    'signal.publish',
-    'signal.edit.any',
-    'signal.delete',
-    'announcement.publish',
-    'live-session.manage',
-  ]),
+  member: memberPermissions,
+  admin: managementPermissions,
+  owner: managementPermissions,
 });
 
 export function hasPermission(role, permission) {
-  return permissionsByRole[role]?.has(permission) || false;
+  return Object.hasOwn(permissionsByRole, role) && permissionsByRole[role].has(permission);
 }
 
 export function requirePermission(

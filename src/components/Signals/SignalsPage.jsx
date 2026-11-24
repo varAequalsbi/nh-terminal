@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { canManage } from '../../auth/roles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
@@ -19,6 +20,12 @@ import { readSession } from '../../auth/session';
 
 const symbols = ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'BTCUSD'];
 const sessions = ['Asia', 'London', 'New York'];
+const wibDateTime = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Jakarta',
+});
+const statusLabel = (status) => (status === 'published' ? 'waiting for entry' : status);
 const messageFor = (error) =>
   error.response?.data?.message || error.message || 'Something went wrong.';
 
@@ -69,7 +76,11 @@ function SignalCard({ item, onOpen }) {
           Published {new Date(item.createdAt).toLocaleString()}
         </span>
         <small>
-          {item.archived ? 'archived' : item.historicalSample ? 'old sample' : item.status}
+          {item.archived
+            ? 'archived'
+            : item.historicalSample
+              ? 'old sample'
+              : statusLabel(item.status)}
         </small>
       </div>
       <div className="card-data">
@@ -87,11 +98,15 @@ function SignalCard({ item, onOpen }) {
     </article>
   );
 }
-function SignalForm({ onPublish, pending }) {
+function SignalForm({ onPublish, onClose, pending, publishError }) {
+  const dialog = useRef(null);
+  const reviewPanel = useRef(null);
   const [direction, setDirection] = useState('BUY');
   const [form, setForm] = useState({
     symbol: 'XAUUSD',
     session: 'London',
+    entryType: 'market',
+    expiryWib: '',
     entry: '',
     stopLoss: '',
     tp1: '',
@@ -100,16 +115,34 @@ function SignalForm({ onPublish, pending }) {
   });
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    const opener = document.activeElement;
+    node.showModal();
+    return () => {
+      node.close();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    if (review) reviewPanel.current?.focus();
+  }, [review]);
   const update = (key) => (event) => {
     setReview(null);
     setForm({ ...form, [key]: event.target.value });
   };
   const submit = (event) => {
     event.preventDefault();
+    if (pending) return;
+    const expiry = form.expiryWib ? new Date(`${form.expiryWib}:00+07:00`) : null;
+    if (expiry && (!Number.isFinite(expiry.getTime()) || expiry.getTime() <= Date.now()))
+      return setError('Expiry must be in the future (WIB).');
     const input = {
       symbol: form.symbol,
       session: form.session,
       direction,
+      entryType: form.entryType,
+      ...(expiry && { expiresAt: expiry.toISOString() }),
       entry: Number(form.entry),
       stopLoss: Number(form.stopLoss),
       targets: [Number(form.tp1), form.tp2 ? Number(form.tp2) : null].filter((x) => x !== null),
@@ -132,134 +165,182 @@ function SignalForm({ onPublish, pending }) {
     else setReview(input);
   };
   return (
-    <form className="new-signal-panel" onSubmit={submit}>
-      <header className="signal-form-header">
-        <span>TEAM EXPERT</span>
-        <h2>New signal</h2>
-        <p>Set the trade levels and explain the idea before sharing it with members.</p>
-      </header>
-      <div className="signal-form-layout">
-        <section className="signal-direction-panel" aria-labelledby="signal-direction-title">
-          <h3 id="signal-direction-title">Direction</h3>
-          <p>Select the trade direction.</p>
-          <div className="signal-direction-options">
-            <button
-              type="button"
-              className={direction === 'BUY' ? 'selected-buy' : ''}
-              aria-pressed={direction === 'BUY'}
-              onClick={() => {
-                setDirection('BUY');
-                setReview(null);
-              }}
-            >
-              BUY
-            </button>
-            <button
-              type="button"
-              className={direction === 'SELL' ? 'selected-sell' : ''}
-              aria-pressed={direction === 'SELL'}
-              onClick={() => {
-                setDirection('SELL');
-                setReview(null);
-              }}
-            >
-              SELL
-            </button>
-          </div>
-        </section>
-        <div className="signal-form-main">
-          <section className="signal-field-group" aria-labelledby="signal-market-title">
-            <h3 id="signal-market-title">Market</h3>
-            <div className="signal-field-grid">
-              <label>
-                Symbol
-                <select value={form.symbol} onChange={update('symbol')}>
-                  {symbols.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Session
-                <select value={form.session} onChange={update('session')}>
-                  {sessions.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </section>
-          <section className="signal-field-group" aria-labelledby="signal-levels-title">
-            <h3 id="signal-levels-title">Price levels</h3>
-            <div className="signal-field-grid">
-              <label>
-                Entry
-                <input type="number" step="any" value={form.entry} onChange={update('entry')} />
-              </label>
-              <label>
-                Stop Loss
-                <input
-                  type="number"
-                  step="any"
-                  value={form.stopLoss}
-                  onChange={update('stopLoss')}
-                />
-              </label>
-              <label>
-                TP 1
-                <input type="number" step="any" value={form.tp1} onChange={update('tp1')} />
-              </label>
-              <label>
-                TP 2 (Optional)
-                <input type="number" step="any" value={form.tp2} onChange={update('tp2')} />
-              </label>
-            </div>
-          </section>
-          <section className="signal-field-group">
-            <h3 id="signal-analysis-title">Analysis</h3>
-            <label className="signal-analysis-field">
-              Trade idea and context
-              <textarea
-                aria-label="Analysis"
-                value={form.analysis}
-                onChange={update('analysis')}
-                maxLength="500"
-              />
-            </label>
-          </section>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          {review && (
-            <div className="signal-review" role="status">
-              <strong>Review before publishing</strong>
-              <span>
-                {review.direction} {review.symbol} · {review.session} session
-              </span>
-              <span>
-                Entry {review.entry} · Stop {review.stopLoss} · Targets {review.targets.join(', ')}
-              </span>
-              <p>{review.analysis}</p>
-              <button type="button" onClick={() => setReview(null)}>
-                Back to edit
+    <dialog
+      ref={dialog}
+      className="new-signal-dialog"
+      aria-labelledby="new-signal-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!pending) onClose();
+      }}
+    >
+      <form className="new-signal-panel" onSubmit={submit}>
+        <header className="signal-form-header">
+          <span>TEAM EXPERT</span>
+          <h2 id="new-signal-title">New signal</h2>
+          <p>Set the trade levels and explain the idea before sharing it with members.</p>
+          <button
+            type="button"
+            className="new-signal-close"
+            aria-label="Close signal form"
+            disabled={pending}
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </header>
+        <div className="signal-form-layout">
+          <section className="signal-direction-panel" aria-labelledby="signal-direction-title">
+            <h3 id="signal-direction-title">Direction</h3>
+            <p>Select the trade direction.</p>
+            <div className="signal-direction-options">
+              <button
+                type="button"
+                className={direction === 'BUY' ? 'selected-buy' : ''}
+                aria-pressed={direction === 'BUY'}
+                onClick={() => {
+                  setDirection('BUY');
+                  setReview(null);
+                }}
+              >
+                BUY
+              </button>
+              <button
+                type="button"
+                className={direction === 'SELL' ? 'selected-sell' : ''}
+                aria-pressed={direction === 'SELL'}
+                onClick={() => {
+                  setDirection('SELL');
+                  setReview(null);
+                }}
+              >
+                SELL
               </button>
             </div>
-          )}
-          <div className="signal-form-actions">
-            <p>
-              {review
-                ? 'Ready to share this signal with members.'
-                : 'Review every level before publishing.'}
-            </p>
-            <button className="publish-button" disabled={pending}>
-              {pending ? 'PUBLISHING…' : review ? 'CONFIRM PUBLISH' : 'REVIEW SIGNAL'}
-            </button>
+          </section>
+          <div className="signal-form-main">
+            <section className="signal-field-group" aria-labelledby="signal-market-title">
+              <h3 id="signal-market-title">Market</h3>
+              <div className="signal-field-grid">
+                <label>
+                  Symbol
+                  <select value={form.symbol} onChange={update('symbol')}>
+                    {symbols.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Session
+                  <select value={form.session} onChange={update('session')}>
+                    {sessions.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Order type
+                  <select value={form.entryType} onChange={update('entryType')}>
+                    <option value="market">Market</option>
+                    <option value="limit">Limit</option>
+                    <option value="stop">Stop</option>
+                  </select>
+                </label>
+                <label>
+                  Expiry (WIB)
+                  <input
+                    type="datetime-local"
+                    value={form.expiryWib}
+                    onChange={update('expiryWib')}
+                  />
+                </label>
+              </div>
+            </section>
+            <section className="signal-field-group" aria-labelledby="signal-levels-title">
+              <h3 id="signal-levels-title">Price levels</h3>
+              <div className="signal-field-grid">
+                <label>
+                  Entry
+                  <input type="number" step="any" value={form.entry} onChange={update('entry')} />
+                </label>
+                <label>
+                  Stop Loss
+                  <input
+                    type="number"
+                    step="any"
+                    value={form.stopLoss}
+                    onChange={update('stopLoss')}
+                  />
+                </label>
+                <label>
+                  TP 1
+                  <input type="number" step="any" value={form.tp1} onChange={update('tp1')} />
+                </label>
+                <label>
+                  TP 2 (Optional)
+                  <input type="number" step="any" value={form.tp2} onChange={update('tp2')} />
+                </label>
+              </div>
+            </section>
+            <section className="signal-field-group">
+              <h3 id="signal-analysis-title">Analysis</h3>
+              <label className="signal-analysis-field">
+                Trade idea and context
+                <textarea
+                  aria-label="Analysis"
+                  value={form.analysis}
+                  onChange={update('analysis')}
+                  maxLength="500"
+                />
+              </label>
+            </section>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            {review && (
+              <div className="signal-review" ref={reviewPanel} tabIndex={-1} role="status">
+                <strong>Review before publishing</strong>
+                <span>
+                  {review.direction} {review.symbol} · {review.entryType.toUpperCase()} ·{' '}
+                  {review.session} session
+                </span>
+                <span>
+                  Entry {review.entry} · Stop {review.stopLoss} · Targets{' '}
+                  {review.targets.join(', ')}
+                </span>
+                <span>
+                  Expires{' '}
+                  {review.expiresAt
+                    ? `${wibDateTime.format(new Date(review.expiresAt))} WIB`
+                    : 'at the next midnight WIB'}
+                </span>
+                <p>{review.analysis}</p>
+                <button type="button" onClick={() => setReview(null)}>
+                  Back to edit
+                </button>
+              </div>
+            )}
+            {publishError && (
+              <p className="form-error" role="alert">
+                {messageFor(publishError)}
+              </p>
+            )}
+            <div className="signal-form-actions">
+              <p>
+                {review
+                  ? 'Ready to share this signal with members.'
+                  : 'Review every level before publishing.'}
+              </p>
+              <button className="publish-button" disabled={pending}>
+                {pending ? 'PUBLISHING…' : review ? 'CONFIRM PUBLISH' : 'REVIEW SIGNAL'}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </form>
+      </form>
+    </dialog>
   );
 }
 function SignalDetail({ item, canEdit, canArchive, pending, onClose, onAction }) {
@@ -339,6 +420,15 @@ function SignalDetail({ item, canEdit, canArchive, pending, onClose, onAction })
               : 'Sample signal for preview. Its performance is not from a live trading service.'}
           </p>
         )}
+        <p className="signal-result">
+          {(item.entryType || 'market').toUpperCase()} · {statusLabel(item.status)}
+          {item.expiresAt && ` · Expires ${wibDateTime.format(new Date(item.expiresAt))} WIB`}
+        </p>
+        {item.hitTargets?.length > 0 && (
+          <p className="signal-result">
+            Targets reached: {item.hitTargets.map((target) => `TP${target}`).join(', ')}
+          </p>
+        )}
         <div className="detail-chart">
           <TradingViewChart symbol={`ICMARKETS:${item.symbol}`} compact />
         </div>
@@ -373,10 +463,13 @@ function SignalDetail({ item, canEdit, canArchive, pending, onClose, onAction })
         </ol>
         {(canEdit || canArchive) && (
           <footer>
+            {import.meta.env.DEV && <small>Signal ID: {item.id}</small>}
             {canEdit && <button onClick={() => openAction('edit')}>Edit analysis</button>}
-            {canEdit && item.status === 'running' && (
+            {canEdit && ['published', 'running'].includes(item.status) && (
               <>
-                <button onClick={() => openAction('close')}>Close signal</button>
+                {item.status === 'running' && (
+                  <button onClick={() => openAction('close')}>Close signal</button>
+                )}
                 <button onClick={() => openAction('cancel')}>Cancel signal</button>
               </>
             )}
@@ -485,20 +578,24 @@ export default function SignalsPage() {
   });
   const [searchInput, setSearchInput] = useState(view.query || '');
   const [showAdminForm, setShowAdminForm] = useState(false);
-  const [selected, setSelected] = useState(null);
+  const [selection, setSelected] = useState(null);
   const [toast, setToast] = useState(null);
   const queryClient = useQueryClient();
   const session = readSession();
   const role = session?.user?.role;
-  const isAdmin = role === 'admin' || role === 'super-admin';
-  const canPublish = isAdmin || role === 'expert';
+  const isAdmin = canManage(role);
+  const canPublish = isAdmin;
   const mode = view.mode === 'expert' ? 'expert' : 'ai';
   const history = view.history === 'true';
   const archived = isAdmin && view.archived === 'true';
   useEffect(() => {
-    const id = setTimeout(() => setView({ query: searchInput }), 350);
+    if (searchInput === view.query) return undefined;
+    const pathname = window.location.pathname;
+    const id = setTimeout(() => {
+      if (window.location.pathname === pathname) setView({ query: searchInput });
+    }, 350);
     return () => clearTimeout(id);
-  }, [searchInput, setView]);
+  }, [searchInput, setView, view.query]);
   useEffect(() => setSearchInput(view.query || ''), [view.query]);
   const params = {
     source: mode,
@@ -514,6 +611,13 @@ export default function SignalsPage() {
     queryFn: () => dataService.signals.list(params),
     refetchInterval: 60_000,
   });
+  const detailQuery = useQuery({
+    queryKey: ['signals', 'detail', selection?.id],
+    queryFn: () => dataService.signals.detail(selection.id),
+    enabled: Boolean(selection && !selection.archived),
+    refetchInterval: 15_000,
+  });
+  const selected = selection?.archived ? selection : detailQuery.data || selection;
   const mutation = useMutation({
     mutationFn: ({ type, id, data }) =>
       type === 'create'
@@ -525,7 +629,10 @@ export default function SignalsPage() {
       queryClient.invalidateQueries({ queryKey: ['signals'] });
       setShowAdminForm(false);
       if (variables.type === 'archive') setSelected(null);
-      else if (variables.type !== 'create') setSelected(data);
+      else if (variables.type !== 'create') {
+        setSelected(data);
+        queryClient.setQueryData(['signals', 'detail', data.id], data);
+      }
       setToast({
         type: 'success',
         message:
@@ -536,7 +643,9 @@ export default function SignalsPage() {
               : 'Signal updated.',
       });
     },
-    onError: (error) => setToast({ type: 'error', message: messageFor(error) }),
+    onError: (error, variables) => {
+      if (variables.type !== 'create') setToast({ type: 'error', message: messageFor(error) });
+    },
   });
   const cards = useMemo(() => {
     const result = signalsQuery.data?.items || [];
@@ -585,14 +694,16 @@ export default function SignalsPage() {
           {canPublish && (
             <button
               className="admin-button"
-              aria-label={showAdminForm ? 'Close signal form' : 'Add Signal'}
+              aria-label="Add Signal"
+              aria-haspopup="dialog"
               onClick={() => {
+                mutation.reset();
                 setView({ mode: 'expert' });
-                setShowAdminForm(!showAdminForm);
+                setShowAdminForm(true);
               }}
             >
-              {showAdminForm ? <X /> : <PlusCircle />}
-              <span>{showAdminForm ? 'Close' : 'Add Signal'}</span>
+              <PlusCircle aria-hidden="true" />
+              <span>Add Signal</span>
             </button>
           )}
         </div>
@@ -603,9 +714,11 @@ export default function SignalsPage() {
           current trade recommendations.
         </p>
       )}
-      {showAdminForm && (
+      {canPublish && showAdminForm && (
         <SignalForm
           pending={mutation.isPending}
+          publishError={mutation.error}
+          onClose={() => setShowAdminForm(false)}
           onPublish={(data) => mutation.mutate({ type: 'create', data })}
         />
       )}
@@ -663,6 +776,7 @@ export default function SignalsPage() {
             onChange={(e) => setView({ status: e.target.value })}
           >
             <option value="all">All Statuses</option>
+            <option value="published">Waiting for entry</option>
             <option value="running">Running</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>
@@ -709,10 +823,7 @@ export default function SignalsPage() {
       {selected && (
         <SignalDetail
           item={selected}
-          canEdit={
-            !selected.archived &&
-            (isAdmin || (role === 'expert' && selected.authorId === session?.user?.id))
-          }
+          canEdit={!selected.archived && isAdmin}
           canArchive={
             isAdmin &&
             !selected.archived &&

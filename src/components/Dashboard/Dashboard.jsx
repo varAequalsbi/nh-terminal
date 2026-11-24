@@ -124,9 +124,9 @@ export default function Dashboard() {
   const all = signals.data?.items || [];
   const published = all.filter((x) => !x.demo);
   const active = published.filter((x) => x.status === 'running');
-  const completed = published.filter((x) => x.status === 'completed');
+  const completed = published.filter((x) => ['completed', 'stopped'].includes(x.status));
   const wins = completed.filter((x) => x.result === 'win').length;
-  const net = published.reduce((sum, x) => sum + (x.pips || 0), 0);
+  const net = completed.reduce((sum, x) => sum + (x.pips || 0), 0);
   const latest = published[0];
   const recentAnnouncements = (announcements.data?.items || [])
     .filter((item) => Date.now() - new Date(item.publishedAt).getTime() <= 30 * 24 * 60 * 60 * 1000)

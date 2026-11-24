@@ -137,10 +137,8 @@ export default function LoginPage({ onLoginSuccess }) {
             <div className="preview-role-buttons">
               {[
                 ['member', 'Member'],
-                ['expert', 'Expert'],
-                ['moderator', 'Moderator'],
                 ['admin', 'Admin'],
-                ['super-admin', 'Super Admin'],
+                ['owner', 'Owner'],
               ].map(([role, label]) => (
                 <button
                   key={role}

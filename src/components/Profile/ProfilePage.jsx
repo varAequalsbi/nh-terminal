@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Award, BookOpen, Eye, HelpCircle, Lock, Play, Settings } from 'lucide-react';
+import { Award, BookOpen, Eye, HelpCircle, Play, Settings } from 'lucide-react';
 import { dataService, queryKeys } from '../../services/dataService';
 import { AsyncBoundary } from '../Common/AsyncStates';
 import { useNavigate } from 'react-router-dom';
@@ -32,35 +32,14 @@ function TierRoadmap({ tiers, current }) {
     </div>
   );
 }
-function VideoCard({ course, index, userTier }) {
-  const locked = order.indexOf(userTier) < order.indexOf(course.requiredTier);
+function VideoCard({ course, index }) {
   const [playing, setPlaying] = useState(false);
   return (
-    <article
-      className={`education-card ${locked ? 'locked' : ''}`}
-      onClick={() =>
-        locked
-          ? window.alert(`Upgrade to ${course.requiredTier} to unlock this lesson.`)
-          : setPlaying(!playing)
-      }
-    >
+    <article className="education-card" onClick={() => setPlaying((value) => !value)}>
       <h3>
         <b>{index}.</b> {course.title}
       </h3>
-      <div className="video-screen">
-        {locked ? (
-          <div>
-            <span>
-              <Lock />
-            </span>
-            <strong>{course.requiredTier}</strong>
-          </div>
-        ) : playing ? (
-          <strong>Playing lesson…</strong>
-        ) : (
-          <Play />
-        )}
-      </div>
+      <div className="video-screen">{playing ? <strong>Playing lesson…</strong> : <Play />}</div>
       <footer>
         <span>NH TECHNICAL - {Math.round(course.durationSeconds / 60)} MIN</span>
         <span>
@@ -194,7 +173,7 @@ export default function ProfilePage() {
             <h2>EDUCATION VIDEOS</h2>
             <div>
               {courseList.map((course, i) => (
-                <VideoCard course={course} userTier={user.tier} index={i + 1} key={course.id} />
+                <VideoCard course={course} index={i + 1} key={course.id} />
               ))}
             </div>
           </section>

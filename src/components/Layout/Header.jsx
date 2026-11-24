@@ -17,7 +17,7 @@ export function NHLogo() {
   return <img className="nh-logo" src="/assets/brand/nh-logo.svg" alt="NH Terminal" />;
 }
 
-export default function Header({ onTabChange, onLogout }) {
+export default function Header({ onLogout }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const current = useLocation().pathname.slice(1) || 'dashboard';
@@ -30,7 +30,6 @@ export default function Header({ onTabChange, onLogout }) {
   ];
   const go = (id) => {
     navigate(`/${id}`);
-    onTabChange?.(id);
     setOpen(false);
   };
   return (

@@ -1,9 +1,16 @@
 export type Id = string;
-export type UserRole = 'member' | 'expert' | 'moderator' | 'admin' | 'super-admin';
+export type UserRole = 'member' | 'admin' | 'owner';
 export type TierName = 'INACTIVE' | 'TRADER' | 'PRIME' | 'ELITE' | 'SULTAN';
 export type SignalDirection = 'BUY' | 'SELL';
 export type SignalStatus =
-  'draft' | 'published' | 'running' | 'completed' | 'cancelled' | 'expired';
+  | 'draft'
+  | 'published'
+  | 'running'
+  | 'target-hit'
+  | 'stopped'
+  | 'completed'
+  | 'cancelled'
+  | 'expired';
 export type AsyncStatus =
   'idle' | 'loading' | 'success' | 'empty' | 'error' | 'offline' | 'forbidden' | 'maintenance';
 
@@ -52,18 +59,24 @@ export interface Signal {
   authorName?: string;
   archived?: boolean;
   demo?: boolean;
+  simulated?: boolean;
   historicalSample?: boolean;
   symbol: string;
   direction: SignalDirection;
+  entryType?: 'market' | 'limit' | 'stop';
   entry: number;
+  expiresAt?: string | null;
+  activatedAt?: string | null;
+  activationPrice?: number | null;
   stopLoss: number;
   targets: number[];
+  hitTargets?: number[];
   status: SignalStatus;
   session: string;
   analysis: string;
   createdAt: string;
   source?: 'expert' | 'ai';
-  result?: 'open' | 'win' | 'loss' | 'cancelled';
+  result?: 'open' | 'win' | 'loss' | 'breakeven' | 'cancelled' | 'expired';
   pips?: number;
   updatedAt?: string;
   history?: Array<{ status: SignalStatus; at: string; note?: string; actorName?: string }>;
@@ -85,18 +98,44 @@ export interface EconomicEvent {
 }
 export interface ForumPost {
   id: Id;
-  author: User;
+  author: string;
+  tier?: string;
   body: string;
   createdAt: string;
   reactions: number;
   comments: number;
-  attachmentUrls?: string[];
+  imageUrl?: string | null;
 }
+export type ForumReportReason = 'spam' | 'harassment' | 'scam' | 'other';
+export type ForumReportStatus = 'pending' | 'removed' | 'dismissed';
+
+export interface ForumReport {
+  id: Id;
+  postId: Id;
+  commentId: Id | null;
+  reason: ForumReportReason;
+  details: string;
+  reportedBody: string;
+  currentBody: string;
+  contentRemoved: boolean;
+  author: string;
+  status: ForumReportStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+
 export interface Conversation {
   id: Id;
   title: string;
   unreadCount: number;
   updatedAt: string;
+}
+
+export interface ChatRecipient {
+  id: Id;
+  name: string;
+  username: string | null;
 }
 export interface ChatMessage {
   id: Id;

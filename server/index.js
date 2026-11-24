@@ -121,6 +121,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, '0.0.0.0', () =>
-  logEvent('info', 'api.server.ready', { port, database: 'postgresql' })
-);
+const expireSignals = () =>
+  repository.expireSignals().catch((error) => {
+    logEvent('error', 'signals.expiry.failed', { error: error.message });
+  });
+
+server.listen(port, '0.0.0.0', () => {
+  logEvent('info', 'api.server.ready', { port, database: 'postgresql' });
+  void expireSignals();
+  setInterval(expireSignals, 15_000).unref();
+});

@@ -376,65 +376,125 @@
 }
 
 .calendar-filters {
-  height: 149px;
-  overflow: hidden;
-}
-
-.calendar-filters > div {
-  height: 73px;
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 12px;
-  padding: 13px 19px;
+  padding: 14px 16px;
 }
 
-.calendar-filters > div > span {
-  flex: 1;
+.calendar-filter-top {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.calendar-periods,
+.calendar-impact-presets {
+  display: flex;
+  gap: 8px;
 }
 
 .calendar-filters button {
-  height: 46px;
-  min-width: 174px;
+  justify-content: center;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
+  letter-spacing: normal;
+  white-space: nowrap;
 }
 
-.calendar-filters button.compact {
-  min-width: 0;
-  padding: 0 21px;
-}
-
-.calendar-filters hr {
-  border: 0;
+.calendar-filter-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 160px));
+  gap: 8px;
+  padding-top: 12px;
   border-top: 1px solid #303a45;
 }
 
-.calendar-filters label {
-  width: 323px;
-  height: 44px;
-  border: 1px solid #304050;
-  background: #182332;
-  border-radius: 24px;
-  padding: 0 22px;
+.calendar-search {
   display: flex;
   align-items: center;
-  gap: 13px;
+  min-width: 0;
+  max-width: 360px;
+  height: 42px;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid #33404e;
+  border-radius: 8px;
+  background: #182332;
 }
 
-.calendar-filters label svg {
-  color: #b48e12;
+.calendar-search:focus-within {
+  border-color: #d4a574;
 }
 
-.calendar-filters input {
+.calendar-search svg {
+  width: 17px;
+  flex: none;
+  color: #c1a14c;
+}
+
+.calendar-search input {
   width: 100%;
+  min-width: 0;
   border: 0;
-  background: none;
+  background: transparent;
   color: #fff;
-  outline: 0;
 }
 
-.calendar-filters > div:last-child button {
-  min-width: 169px;
-  justify-content: space-between;
-  height: 44px;
+.calendar-search input:focus-visible {
+  outline: none;
+}
+
+.calendar-filters select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid #33404e;
+  border-radius: 8px;
+  background: #182332;
+  color: #eee;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  .calendar-filters {
+    gap: 9px;
+    padding: 10px;
+  }
+
+  .calendar-periods {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .calendar-periods button {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  .calendar-impact-presets {
+    display: none;
+  }
+
+  .calendar-filter-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 9px;
+  }
+
+  .calendar-search {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .calendar-search input {
+    font-size: 16px;
+  }
 }
 
 .event-list {
@@ -573,10 +633,6 @@
     display: none;
   }
 
-  .calendar-filters button {
-    min-width: 120px;
-  }
-
   .session-cards p br {
     display: none;
   }
@@ -652,19 +708,6 @@
     gap: 20px;
   }
 
-  .calendar-filters {
-    height: auto;
-  }
-
-  .calendar-filters > div {
-    overflow: auto;
-  }
-
-  .calendar-filters > div:last-child span,
-  .calendar-filters > div:last-child button {
-    display: none;
-  }
-
   .market-event {
     padding: 0 9px;
     gap: 8px;
@@ -687,16 +730,6 @@
   }
 }
 
-.calendar-filters select {
-  width: 169px;
-  height: 44px;
-  padding: 0 13px;
-  border: 1px solid #33404e;
-  border-radius: 8px;
-  background: #182332;
-  color: #eee;
-  font: inherit;
-}
 .calendar-data-state {
   display: flex;
   justify-content: flex-end;
@@ -743,9 +776,11 @@
   background: #d4d7da;
 }
 .event-summary > b {
+  flex-shrink: 0;
   padding: 6px 11px;
   border-radius: 4px;
   font-style: italic;
+  white-space: nowrap;
 }
 .event-summary > b.high {
   background: #d60008;
@@ -811,55 +846,87 @@
   .event-summary > i:nth-of-type(n + 3) {
     display: none;
   }
-  .calendar-filters select {
-    flex: 0 0 150px;
-  }
   .event-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 650px) {
-  .calendar-filters > div:last-child {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .calendar-filters > div:last-child label {
-    grid-column: 1/-1;
-  }
-  .calendar-filters select {
-    display: block !important;
-    width: 100%;
-    min-width: 0;
-  }
   .calendar-data-state {
     justify-content: flex-start;
     flex-wrap: wrap;
     gap: 5px 12px;
   }
-  .event-summary {
-    padding: 0 8px;
-    gap: 7px;
-  }
-  .event-summary .cal-time {
-    font-size: 10px;
-    flex-basis: 86px;
-  }
-  .country-flag {
-    width: 38px;
-    flex-basis: 38px;
-    font-size: 24px;
-  }
-  .event-summary > strong {
-    font-size: 11px;
-    overflow-wrap: anywhere;
-  }
-  .event-summary .event-bars {
-    display: none;
-  }
+
   .event-details {
     grid-template-columns: 1fr;
     padding: 10px;
+  }
+}
+
+@media (max-width: 767px) {
+  .market-event {
+    min-height: 0;
+  }
+
+  .event-summary {
+    display: grid;
+    min-height: 0;
+    grid-template-columns: max-content max-content max-content minmax(0, 1fr) auto;
+    padding: 10px 12px;
+    gap: 6px 8px;
+  }
+
+  .event-summary:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .event-summary .cal-time {
+    width: auto;
+    height: 24px;
+    padding-inline: 7px;
+    border-color: #4a5a6a;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .event-summary .country-flag {
+    width: auto;
+    font-size: 19px;
+  }
+
+  .event-summary > b {
+    padding: 3px 7px;
+    font-size: 10px;
+    font-style: normal;
+    line-height: 1.4;
+  }
+
+  .event-summary > b.medium {
+    color: #1a1400;
+  }
+
+  .event-summary > b.low {
+    color: #0b2008;
+  }
+
+  .event-summary > strong {
+    grid-column: 1 / 5;
+    grid-row: 2;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .event-summary .event-chevron {
+    grid-column: 5;
+    grid-row: 1 / 3;
+  }
+
+  .event-summary > i,
+  .event-summary .event-bars {
+    display: none;
   }
 }
 
@@ -993,41 +1060,4 @@
 }
 .tradingview-attribution:hover {
   color: #c49a22;
-}
-
-@media (max-width: 650px) {
-  .calendar-filters > div:first-child {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  .calendar-filters > div:first-child > span {
-    flex: 0 0 8px;
-  }
-
-  .calendar-filters button,
-  .calendar-filters button.compact {
-    flex: 0 0 auto;
-    min-width: 82px;
-    padding: 0 14px;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    word-break: normal;
-  }
-
-  .calendar-filters button:not(.compact) {
-    min-width: 108px;
-  }
-
-  .cal-time {
-    width: 86px;
-    min-width: 86px;
-    flex: 0 0 86px;
-    padding: 0 8px;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    word-break: normal;
-    font-size: 12px;
-  }
 }

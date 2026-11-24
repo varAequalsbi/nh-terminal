@@ -7,6 +7,7 @@ import { openApiDocument } from './openapi.js';
 import { validateListQuery, validateRequestInput } from './validation.js';
 import { livePlayback, streamConfigured } from './cloudflare/stream.js';
 import { verifyTurnstile } from './cloudflare/turnstile.js';
+import { hasPermission, requirePermission } from './security/authorization.js';
 
 const page = (items, query = {}) => {
   const offset = Number(query.cursor || 0);
@@ -300,8 +301,11 @@ export async function handleApiRequest(request, repository, dependencies = {}) {
     if (path === '/signals' && method === 'GET') {
       if (query.archived === 'true') {
         const profile = await repository.getProfile(token);
-        if (!['admin', 'super-admin'].includes(profile.role))
-          throw new ApiError(403, 'FORBIDDEN', 'Only administrators may view archived signals');
+        requirePermission(
+          profile,
+          'signal.delete',
+          'Only administrators may view archived signals'
+        );
       }
       return ok(200, page(await repository.signals(query), query));
     }
@@ -390,6 +394,12 @@ export async function handleApiRequest(request, repository, dependencies = {}) {
       return ok(201, await repository.createForumPost(token, input));
     }
     const forumPostId = path.match(/^\/community\/forum\/([^/]+)$/)?.[1];
+    if (forumPostId && method === 'GET') {
+      const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(forumPostId);
+      const [post] = isUuid ? await repository.forumPosts(forumPostId) : [];
+      if (!post) throw new ApiError(404, 'NOT_FOUND', 'This post is no longer available.');
+      return ok(200, post);
+    }
     if (forumPostId && method === 'PUT') {
       if (!input.body?.trim()) throw new ApiError(400, 'VALIDATION_ERROR', 'Post cannot be empty');
       return ok(200, await repository.updateForumPost(token, forumPostId, input));
@@ -420,16 +430,36 @@ export async function handleApiRequest(request, repository, dependencies = {}) {
       return ok(200, { success: true });
     }
 
-    if (path === '/conversations')
+    if (path === '/community/forum-reports' && method === 'POST') {
+      const report = await repository.createForumReport(token, input);
+      return ok(report.alreadyReported ? 200 : 201, report);
+    }
+    if (path === '/community/forum-reports' && method === 'GET')
+      return ok(200, await repository.forumReports(token, query));
+    const reviewId = path.match(
+      /^\/community\/forum-reports\/([a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})\/review$/i
+    )?.[1];
+    if (reviewId && method === 'POST')
+      return ok(200, await repository.reviewForumReport(token, reviewId, input));
+
+    if (path === '/conversations/recipients' && method === 'GET')
+      return ok(200, page(await repository.chatRecipients(token, query.search), { limit: 20 }));
+    if (path === '/conversations' && method === 'GET')
       return ok(200, page(await repository.conversations(token), query));
+    if (path === '/conversations' && method === 'POST')
+      return ok(200, await repository.openConversation(token, input));
     const readConversationId = path.match(/^\/conversations\/([^/]+)\/read$/)?.[1];
     if (readConversationId && method === 'POST') {
       await repository.markConversationRead(token, readConversationId);
       return ok(200, { success: true });
     }
     const conversationId = path.match(/^\/conversations\/([^/]+)\/messages$/)?.[1];
-    if (conversationId && method === 'GET')
-      return ok(200, page(await repository.messages(token, conversationId), query));
+    if (conversationId && method === 'GET') {
+      const items = await repository.messages(token, conversationId);
+      const messages = page(query.newest ? items.reverse() : items, query);
+      if (query.newest) messages.items.reverse();
+      return ok(200, messages);
+    }
     if (conversationId && method === 'POST')
       return ok(201, await repository.createMessage(token, conversationId, input));
 
@@ -463,7 +493,7 @@ export async function handleApiRequest(request, repository, dependencies = {}) {
         status: playback.status,
         playbackUrl: playback.playbackUrl,
         expiresAt: playback.expiresAt,
-        inputId: ['admin', 'super-admin'].includes(profile.role) ? inputId : null,
+        inputId: hasPermission(profile.role, 'live-session.manage') ? inputId : null,
         setupReady,
         updatedAt: live.updatedAt,
       });
